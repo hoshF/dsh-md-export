@@ -210,7 +210,7 @@ Roll back with `make rollback TAG=<previous>`. The checklist is at https://examp
 - **一次点击，一个文件。** 点击会话标题栏的 **导出 MD**，选择保存位置，就能得到以对话标题命名的 Markdown 文件，例如 `重构解析器.md`。
 - **符合约定的 Markdown。** `## Metadata` → `## Conversation` → `### References`，emoji 角色标题、没有 H1，沿用 AfterChat / ChatFormat 的对话导出约定。详见[输出格式](#输出格式)。
 - **已验证的会话格式——v0、v3 和 v4**，包括多帧 zstd 日志。
-- **命令行与 HTTP 接口。** `bin/dsh-md-export.mjs` 与 `GET /api/md-export` 使用同一个渲染器，便于脚本化。
+- **命令行与 HTTP 接口。** `bin/dsh-md-export.mjs` 与 `GET /api/md-export` 使用同一个渲染器。脚本使用 CLI；HTTP 接口需要 DSH 认证。
 - **零依赖、无构建步骤。** 只用 Node 内置模块与相对路径文件，App 可以直接从 git 地址安装。
 - **本地化反馈。** 文案跟随 App 的语言设置（中/英）；横幅报告保存的文件名或错误。
 - **本地日志与文件。** 读取 DSH 宿主的会话日志，将 Markdown 保存到你选定的位置。路由访问规则详见[安全](#安全)。
@@ -242,6 +242,8 @@ node bin/dsh-md-export.mjs <sessionId> --h1 -o notes.md
 ```
 
 ### HTTP
+
+这些路由需要 DSH 认证，loopback 请求也不例外。已登录的 DSH 页面会自动携带浏览器 cookie；缺少有效凭据的请求返回 401。脚本请使用上面的 CLI，无需浏览器登录。
 
 ```
 GET  /api/md-export?sessionId=<id>[&tools=1][&reasoning=1][&injected=1][&system=1][&h1=1]
@@ -290,7 +292,7 @@ POST /api/md-export   {"sessionId":"…","tools":true,…}
 
 路由通过 DSH 的 `connection.requestRejection()` 统一检查浏览器登录和 Host/Origin 策略。未登录返回 401，不受信任的宿主或跨站请求返回 403。请在 DSH 打开的已登录页面中使用按钮，请求会携带认证 cookie。0.2.1 的宿主还统一处理监听绑定地址、未指定端口的可信域名及 HTTPS。
 
-浏览器使用相对当前页面的 API 地址，支持将 App 部署在 `/ui/` 等路径下的前缀剥离反向代理。
+浏览器使用相对当前页面的 API 地址，支持将 App 部署在 `/ui/` 等路径下的前缀剥离反向代理。代理应先将 `/ui` 重定向到 `/ui/` 再提供页面，相对 API 地址需要这个尾斜杠。
 
 另可运行 `DSH_RUNTIME_ROOT=/path/to/built/dsh npm run test:compat`，使用合成会话和内存凭据加载真实 Cordis、Connection 及兼容性检查器。详见[兼容性复查](docs/COMPATIBILITY.md)。
 

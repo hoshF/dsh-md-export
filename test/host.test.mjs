@@ -218,3 +218,19 @@ test('an unsupported method yields 405', async () => {
   const response = await raw(`${MD_EXPORT_PATH}?sessionId=${SESSION_ID}`, { method: 'PUT' });
   assert.equal(response.status, 405);
 });
+
+for (const [forwarded, protocol] of [
+  ['HTTPS', 'https'],
+  ['https,http', 'https'],
+  [' HTTP , HTTPS ', 'http'],
+  ['ftp,https', 'http'],
+]) {
+  test(`source URL handles X-Forwarded-Proto ${JSON.stringify(forwarded)}`, async () => {
+    const response = await fetch(`${base}${MD_EXPORT_PATH}?sessionId=${SESSION_ID}`, {
+      headers: { 'x-forwarded-proto': forwarded },
+    });
+    assert.equal(response.status, 200);
+    const markdown = await response.text();
+    assert.ok(markdown.includes(`- **URL:** ${protocol}://127.0.0.1:${port}\n`));
+  });
+}

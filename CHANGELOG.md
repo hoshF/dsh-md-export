@@ -21,10 +21,13 @@ Changes to the rendered Markdown structure require at least a minor bump.
   export requests, including authentication, trusted hosts and HTTPS.
 - Preserve a reverse proxy's document path prefix in metadata and export URLs,
   and use the TLS socket protocol in exported source URLs.
-
+- Normalize the first `X-Forwarded-Proto` token, accepting mixed case and
+  comma-separated proxy chains when constructing exported source URLs.
 
 ### Changed
 
+- HTTP exports now require DSH authentication even on loopback; use the CLI
+  for scripts that should not depend on a signed-in browser session.
 - Add a contributor architecture guide and simplify documentation and comments
   around current interfaces, runtime boundaries and maintenance requirements.
 - Share session title selection, remove the unused single-frame decoder wrapper,

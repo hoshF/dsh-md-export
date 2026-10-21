@@ -114,7 +114,8 @@ export function createMdExportHandler({ requestRejection, onError = () => {} }) 
 
       // 对话导出规范里 Metadata 的 URL 字段：这里就是本次请求自己的来源
       const host = headerValue(request.headers, 'host');
-      const forwarded = headerValue(request.headers, 'x-forwarded-proto');
+      const forwarded = headerValue(request.headers, 'x-forwarded-proto')
+        ?.split(',')[0].trim().toLowerCase();
       const proto = forwarded === 'http' || forwarded === 'https'
         ? forwarded : request.socket?.encrypted ? 'https' : 'http';
       const origin = host ? `${proto}://${host}` : null;

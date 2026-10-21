@@ -226,7 +226,8 @@ Roll back with `make rollback TAG=<previous>`. The checklist is at https://examp
   [Output format](#output-format).
 - **Verified session formats — v0, v3 and v4**, including multi-frame zstd logs.
 - **CLI and HTTP access.** `bin/dsh-md-export.mjs` and
-  `GET /api/md-export` run the same renderer, for scripting and for the UI.
+  `GET /api/md-export` share the renderer. Use the CLI for scripts; the HTTP
+  endpoint requires DSH authentication.
 - **Zero dependencies, no build step.** Node builtins and relative files only, so
   the app can install the package straight from a git URL.
 - **Localised feedback.** UI copy follows the app's language setting (English
@@ -266,6 +267,10 @@ node bin/dsh-md-export.mjs <sessionId> --h1 -o notes.md
 ```
 
 ### HTTP
+
+These routes require DSH authentication, including on loopback. The signed-in
+DSH page sends its browser cookie automatically; a request without valid
+credentials returns 401. For scripts, use the CLI above without browser login.
 
 ```
 GET  /api/md-export?sessionId=<id>[&tools=1][&reasoning=1][&injected=1][&system=1][&h1=1]
@@ -332,7 +337,8 @@ opened by DSH so the requests carry its authentication cookie. On 0.2.1, the hos
 also handles listener bind addresses, port-less trusted hosts and HTTPS.
 
 The browser uses document-relative API URLs so a prefix-stripping reverse proxy
-can serve the app under a path such as `/ui/`.
+can serve the app under a path such as `/ui/`. Configure the proxy to redirect
+`/ui` to `/ui/` before serving the page; relative API URLs need that trailing slash.
 
 ## Development
 
