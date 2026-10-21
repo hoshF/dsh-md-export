@@ -272,7 +272,7 @@ POST /api/md-export   {"sessionId":"…","tools":true,…}
 
 | | 兼容情况 |
 |---|---|
-| DSH | 已验证 **0.2.0-rc.2**，其他版本未验证。 |
+| DSH | **0.2.0-rc.2 至 0.2.1**（`engines.dsh`）。已在 **0.2.1-rc.2** 完成真实运行时集成验证；0.2.0-rc.2 为此前验证版本。 |
 | 会话格式 | **v0、v3、v4**——三者都已用真实日志验证。按事件形状解析。 |
 | Node 运行时 | **22.15+**。日志格式所需的 `node:zlib` zstd API 在 20 与 21 上不存在。已在 22.15、24、26 上验证。 |
 | 宿主 | 桌面 App 与 `web` profile。路由就是普通的 `ctx.webServer` 注册。 |
@@ -288,7 +288,11 @@ POST /api/md-export   {"sessionId":"…","tools":true,…}
 
 ## 安全
 
-路由要求 `Host` 为 loopback 或列在 `trustedHosts` 中；如果请求带有 `Origin`，它必须与请求宿主匹配。带有 `Sec-Fetch-Site: cross-site` 的请求会被拒绝。不符合这些规则的请求返回 403。
+路由通过 DSH 的 `connection.requestRejection()` 统一检查浏览器登录和 Host/Origin 策略。未登录返回 401，不受信任的宿主或跨站请求返回 403。请在 DSH 打开的已登录页面中使用按钮，请求会携带认证 cookie。0.2.1 的宿主还统一处理监听绑定地址、未指定端口的可信域名及 HTTPS。
+
+浏览器使用相对当前页面的 API 地址，支持将 App 部署在 `/ui/` 等路径下的前缀剥离反向代理。
+
+另可运行 `DSH_RUNTIME_ROOT=/path/to/built/dsh npm run test:compat`，使用合成会话和内存凭据加载真实 Cordis、Connection 及兼容性检查器。详见[兼容性复查](docs/COMPATIBILITY.md)。
 
 ## 开发
 

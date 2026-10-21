@@ -41,7 +41,8 @@ console.log(`starts  : ${JSON.stringify(markdown.split('\n')[0])}`);
 console.log(`ends    : ${JSON.stringify(markdown.trimEnd().split('\n').slice(-1)[0])}`);
 
 // Exercise the HTTP handler end to end.
-const handler = createMdExportHandler({ trustedHosts: [] });
+// This temporary loopback-only fixture tests storage and rendering, not login.
+const handler = createMdExportHandler({ requestRejection: () => undefined });
 const server = http.createServer((request, response) => {
   handler(request, response).catch((error) => {
     response.writeHead(500);

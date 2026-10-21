@@ -24,7 +24,7 @@ async function settle() {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 
-function createClient({ meta, content, picker, supportsPicker = true, language = 'en' } = {}) {
+function createClient({ meta, content, picker, supportsPicker = true, language = 'en', documentUrl = 'http://127.0.0.1:3080/' } = {}) {
   const requests = [];
   const pickerCalls = [];
   const writes = [];
@@ -156,9 +156,9 @@ function createClient({ meta, content, picker, supportsPicker = true, language =
     },
     clearTimeout(id) { timers.delete(id); },
     async fetch(url, { signal } = {}) {
-      const parsed = new URL(url, 'http://localhost');
+      const parsed = new URL(url, documentUrl);
       const metadata = parsed.searchParams.has('meta');
-      requests.push({ metadata, sessionId: parsed.searchParams.get('sessionId') });
+      requests.push({ url: parsed.href, metadata, sessionId: parsed.searchParams.get('sessionId') });
       if (signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
       if (metadata) {
         const value = meta ? await meta() : { filename: 'Suggested.md' };
@@ -398,3 +398,17 @@ test('hosts without a save picker download with the response filename', async ()
   assert.equal(await client.downloads[0].blob.text(), MARKDOWN);
   assert.equal(client.toast.text, 'Saved 服务器建议.md');
 });
+
+for (const prefix of ['/', '/ui/']) {
+  test(`metadata and Markdown requests preserve the document prefix ${prefix}`, async () => {
+    const client = createClient({ documentUrl: `https://harness.example${prefix}` });
+    await settle();
+    await client.button.onClick();
+    assert.equal(client.requests.length, 3);
+    for (const request of client.requests) {
+      assert.equal(new URL(request.url).pathname, `${prefix}api/md-export`);
+      assert.equal(request.sessionId, SESSION_ID);
+    }
+    assert.equal(client.writes.length, 1);
+  });
+}

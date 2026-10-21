@@ -8,7 +8,7 @@ import {
 } from './render.js';
 
 export const name = 'md-export';
-export const inject = ['webServer', 'webRuntime'];
+export const inject = ['webServer', 'connection'];
 
 /**
  * Keep in sync with ENDPOINT in lib/client.js, which cannot import host ESM.
@@ -24,43 +24,6 @@ const ASCII_ONLY = /^[\x20-\x7e]+$/;
 function headerValue(headers, key) {
   const value = headers?.[key];
   return Array.isArray(value) ? value[0] : typeof value === 'string' ? value : undefined;
-}
-
-function parseAuthority(authority) {
-  try {
-    return new URL(`http://${authority}`);
-  } catch {
-    return undefined;
-  }
-}
-
-function isLoopback(hostname) {
-  if (hostname === 'localhost' || hostname === '[::1]') return true;
-  const parts = hostname.split('.');
-  return parts.length === 4 && parts[0] === '127' && parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) <= 255);
-}
-
-/** Enforce the DSH Web /api Host/Origin trust policy. */
-export function isTrustedRequest(request, trustedHosts = []) {
-  const host = headerValue(request.headers, 'host');
-  if (host === undefined) return false;
-  const hostUrl = parseAuthority(host);
-  if (hostUrl === undefined) return false;
-  if (!isLoopback(hostUrl.hostname)) {
-    const allowed = trustedHosts.some((entry) => {
-      const entryUrl = parseAuthority(entry);
-      return entryUrl !== undefined && entryUrl.host === hostUrl.host;
-    });
-    if (!allowed) return false;
-  }
-  if (headerValue(request.headers, 'sec-fetch-site') === 'cross-site') return false;
-  const origin = headerValue(request.headers, 'origin');
-  if (origin === undefined) return true;
-  try {
-    return new URL(origin).host === hostUrl.host;
-  } catch {
-    return false;
-  }
 }
 
 async function readJsonBody(request) {
@@ -97,16 +60,18 @@ function asciiFallback(filename, sessionId) {
 
 /**
  * 构造 /api/md-export 的请求处理器。
- * @param {{trustedHosts?: readonly string[], onError?: (error: unknown) => void}} options
+ * @param {{requestRejection: (request: import('node:http').IncomingMessage) => (401|403|undefined), onError?: (error: unknown) => void}} options
  */
-export function createMdExportHandler({ trustedHosts = [], onError = () => {} } = {}) {
+export function createMdExportHandler({ requestRejection, onError = () => {} }) {
   return async function handle(request, response) {
-    if (request.method !== 'GET' && request.method !== 'POST') {
-      writeText(response, 405, 'method not allowed');
+    // Exact webServer routes run before the authenticated /api prefix.
+    const rejection = requestRejection(request);
+    if (rejection !== undefined) {
+      writeText(response, rejection, rejection === 401 ? 'unauthorized' : 'forbidden');
       return;
     }
-    if (!isTrustedRequest(request, trustedHosts)) {
-      writeText(response, 403, 'forbidden');
+    if (request.method !== 'GET' && request.method !== 'POST') {
+      writeText(response, 405, 'method not allowed');
       return;
     }
 
@@ -149,7 +114,9 @@ export function createMdExportHandler({ trustedHosts = [], onError = () => {} } 
 
       // 对话导出规范里 Metadata 的 URL 字段：这里就是本次请求自己的来源
       const host = headerValue(request.headers, 'host');
-      const proto = headerValue(request.headers, 'x-forwarded-proto') ?? 'http';
+      const forwarded = headerValue(request.headers, 'x-forwarded-proto');
+      const proto = forwarded === 'http' || forwarded === 'https'
+        ? forwarded : request.socket?.encrypted ? 'https' : 'http';
       const origin = host ? `${proto}://${host}` : null;
 
       // The save picker needs a filename without rendering the transcript.
@@ -203,9 +170,8 @@ export function apply(ctx) {
     ));
   }
 
-  const trustedHosts = ctx.webRuntime?.trustedHosts ?? [];
   const handler = createMdExportHandler({
-    trustedHosts,
+    requestRejection: (request) => ctx.connection.requestRejection(request),
     onError: (error) => ctx.logger?.warn?.(error instanceof Error ? error : new Error(String(error))),
   });
   ctx.effect(

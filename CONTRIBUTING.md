@@ -23,6 +23,11 @@ npm run test:smoke              # newest session in $DSH_HOME/sessions
 node test/smoke-real-session.mjs <sessionId>
 ```
 
+For host interface changes, also run
+`DSH_RUNTIME_ROOT=/absolute/path/to/built/dsh npm run test:compat`. This loads
+real Cordis and Connection with synthetic data; see
+[the compatibility review](docs/COMPATIBILITY.md) for runtime requirements.
+
 To install your working copy into a DSH profile:
 
 ```sh

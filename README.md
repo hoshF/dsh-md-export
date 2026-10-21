@@ -301,7 +301,7 @@ retain their punctuation. Mixed bare and Markdown links share the same appearanc
 
 | | Compatibility |
 |---|---|
-| DSH | Verified on **0.2.0-rc.2**. Other releases are unverified. |
+| DSH | **0.2.0-rc.2 through 0.2.1** (`engines.dsh`). Real runtime integration verified on **0.2.1-rc.2**; 0.2.0-rc.2 was previously verified. |
 | Session format | **v0, v3 and v4** — verified against real logs of each. Parsed by event shape. |
 | Node runtime | **22.15+**. The `node:zlib` zstd API the log format needs does not exist in 20 or 21. Verified on 22.15, 24 and 26. |
 | Host | Desktop app and `web` profile. The route is a normal `ctx.webServer` registration. |
@@ -325,9 +325,14 @@ lifecycle, and [Format contract](docs/FORMAT.md) for log structures and failures
 
 ## Security
 
-The route requires a loopback `Host` or an entry in `trustedHosts`. If an
-`Origin` is present, it must match the request host; requests carrying
-`Sec-Fetch-Site: cross-site` are rejected. Disallowed requests return 403.
+The route delegates admission to DSH's `connection.requestRejection()`, including
+browser login and the host's Host/Origin policy. Unauthenticated requests return
+401; disallowed hosts or cross-site requests return 403. Use the browser session
+opened by DSH so the requests carry its authentication cookie. On 0.2.1, the host
+also handles listener bind addresses, port-less trusted hosts and HTTPS.
+
+The browser uses document-relative API URLs so a prefix-stripping reverse proxy
+can serve the app under a path such as `/ui/`.
 
 ## Development
 
@@ -339,6 +344,10 @@ npm test                        # hermetic suite — no DSH, no session data
 npm run test:smoke              # against the newest real session
 node test/smoke-real-session.mjs <sessionId>
 ```
+
+A separate `DSH_RUNTIME_ROOT=/path/to/built/dsh npm run test:compat` check loads
+real Cordis, Connection and the compatibility gate using synthetic sessions and
+in-memory credentials. See [the compatibility review](docs/COMPATIBILITY.md).
 
 The hermetic suite runs on Node 22.15, 24 and 26 in CI, including compression
 integrity, Markdown rendering, HTTP routes, CLI child processes and simulated

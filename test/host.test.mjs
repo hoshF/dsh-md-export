@@ -70,7 +70,14 @@ writeFileSync(corruptFile, corruptBytes);
 process.env.DSH_HOME = home;
 const { createMdExportHandler, MD_EXPORT_PATH } = await import('../src/index.js');
 
-const handler = createMdExportHandler({ trustedHosts: [] });
+// The fixture supplies host admission decisions; real Cordis integration is
+// exercised by test/compat-runtime.mjs. No real browser credentials are used.
+const handler = createMdExportHandler({
+  requestRejection: (request) => {
+    const status = Number(request.headers['x-test-rejection']);
+    return status === 401 || status === 403 ? status : undefined;
+  },
+});
 const server = http.createServer((request, response) => {
   handler(request, response).catch((error) => {
     response.writeHead(500);
@@ -197,16 +204,15 @@ test('a malformed JSON body yields 400', async () => {
   assert.equal(response.status, 400);
 });
 
-test('a forged Host header is rejected', async () => {
-  const response = await raw(`${MD_EXPORT_PATH}?sessionId=${SESSION_ID}`, { headers: { Host: 'evil.example.com' } });
-  assert.equal(response.status, 403);
-  assert.equal(response.body, 'forbidden');
-});
-
-test('a cross-site request is rejected', async () => {
-  const response = await raw(`${MD_EXPORT_PATH}?sessionId=${SESSION_ID}`, { headers: { 'sec-fetch-site': 'cross-site' } });
-  assert.equal(response.status, 403);
-});
+for (const status of [401, 403]) {
+  test(`host admission rejection ${status} precedes export validation`, async () => {
+    const response = await raw(MD_EXPORT_PATH, {
+      headers: { 'x-test-rejection': String(status) },
+    });
+    assert.equal(response.status, status);
+    assert.equal(response.body, status === 401 ? 'unauthorized' : 'forbidden');
+  });
+}
 
 test('an unsupported method yields 405', async () => {
   const response = await raw(`${MD_EXPORT_PATH}?sessionId=${SESSION_ID}`, { method: 'PUT' });

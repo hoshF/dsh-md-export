@@ -2,7 +2,9 @@
 
 This plugin reads DSH session logs from disk. The storage format is an internal
 DSH interface; the shapes below have been verified with v0, v3 and v4 logs.
-v1 and v2 have not been independently verified.
+v1 and v2 have not been independently verified. The 0.2.1-rc.2 source review
+confirms that the current format is still v4 and the finalized event shapes
+used here are retained; see [the compatibility review](COMPATIBILITY.md).
 
 ## What this contract is verified against
 

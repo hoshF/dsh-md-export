@@ -14,6 +14,15 @@ Changes to the rendered Markdown structure require at least a minor bump.
 
 ## [Unreleased]
 
+### Fixed
+
+- Load on DSH 0.2.1 without the removed `webRuntime` service by injecting
+  `webServer` and `connection`; use the host admission check before reading
+  export requests, including authentication, trusted hosts and HTTPS.
+- Preserve a reverse proxy's document path prefix in metadata and export URLs,
+  and use the TLS socket protocol in exported source URLs.
+
+
 ### Changed
 
 - Add a contributor architecture guide and simplify documentation and comments
@@ -29,15 +38,16 @@ Changes to the rendered Markdown structure require at least a minor bump.
 
 ### Added
 
+- Declare the supported DSH range with `engines.dsh` and add host lifecycle,
+  proxy-prefix and real-runtime compatibility checks.
+
 - Language-switching and installer regressions covering repeated installation
   and preservation of other profile plugins.
 - Verify both README output modes and the rendered default excerpt against the
   shared renderer.
 - Record what the format contract was verified against, and restore the rationale
-  for reading logs directly instead of through `ctx.sessionQuery`. That trade — no
-  compatibility gate, but owning the format — is the reason this package declares
-  no `@deepseek-ai/*` peers, and it was undocumented after the previous
-  documentation pass.
+  for reading logs directly instead of through `ctx.sessionQuery`: this package
+  owns format interpretation while declaring host compatibility with `engines.dsh`.
 
   The counts in that section are labelled a snapshot rather than a fixture: the
   session store grows whenever DSH is used, so the numbers were already stale by

@@ -30,11 +30,13 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=22.15"
+    "node": ">=22.15",
+    "dsh": ">=0.2.0-rc.2 <0.2.2-0"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "test:smoke": "node test/smoke-real-session.mjs"
+    "test:smoke": "node test/smoke-real-session.mjs",
+    "test:compat": "node test/compat-runtime.mjs"
   },
   "dsh": {
     "bundle": {

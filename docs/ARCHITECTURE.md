@@ -38,7 +38,10 @@ flowchart LR
 [`package.json`](../package.json) identifies the host and client entries and the
 DSH client injections. [`cordis.patch.yml`](../cordis.patch.yml) inserts the
 `md-export` host plugin row into the profile. The host uses `webServer` and
-`webRuntime`; the client uses `slots` and `locale`.
+`connection`; the client uses `slots` and `locale`. Exact routes run before the
+host API prefix, so the handler calls `connection.requestRejection()` before
+reading the body or session files. The host owns authentication and Host/Origin
+checks; no startup/runtime trust configuration is copied into this plugin.
 
 `lib/client.js` is **handwritten source**. Its
 `window.__ModuleLoader__.load({ id, factory })` wrapper is the format DSH loads;
@@ -72,14 +75,16 @@ DSH exposes `ctx.sessionQuery`, the sanctioned seam, and maintains it across for
 versions. Reading files instead removes that safety net entirely — the trade is
 explicit, and this project picked the side that has to own the format.
 
-- **Through the seam** the harness owns the format, but the plugin joins DSH's
-  release train. Declaring official peers is what makes a plugin subject to the
-  compatibility gate, and a peer range without a prerelease branch on the installed
-  tuple silently excludes every prerelease build: `*` alone does not satisfy
-  `0.2.0-rc.2`. That is the failure mode that stops the sibling export plugins on a
-  current harness, and the reason this package declares no `@deepseek-ai/*` peers.
-- **Reading files** means no gate to satisfy and no dependency on the seam being
-  present or unchanged, at the cost of following storage changes by hand.
+- **Through the seam** the harness owns the stored format and the plugin follows
+  its query API.
+- **Reading files** avoids a query API dependency but requires this project to
+  follow storage changes itself. It still relies on host services for loading,
+  routes and authentication.
+
+The package declares `engines.dsh` as `>=0.2.0-rc.2 <0.2.2-0`. In DSH 0.2.1,
+this field takes precedence over DSH peer ranges and includes prereleases. The
+absence of official peer dependencies does not bypass this declared gate. See
+[the compatibility review](COMPATIBILITY.md) for the checked interfaces.
 
 Both are defensible. The cost of the second is written down rather than hidden:
 it is why [FORMAT.md](FORMAT.md) and `test/fixtures.mjs` exist at all, and why the
@@ -114,8 +119,10 @@ still finishes saving.
 
 The host accepts GET query parameters and POST JSON for `sessionId` and the
 optional flags `tools`, `reasoning`, `injected`, `system`, `h1` and `meta`.
-Options default to false. Request validation and the loopback/trusted-host fence
-belong in `src/index.js`; rendering does not inspect HTTP requests.
+Options default to false. Export parameter validation belongs in `src/index.js`;
+request admission belongs to the host Connection service. Rendering does not
+inspect HTTP requests. The browser requests `api/md-export` relative to the
+document so a proxy mount prefix is preserved.
 
 With `meta=1`, the JSON response contains `sessionId`, `title`, `filename`,
 `model`, `createdAt` and `version`. Otherwise the response is Markdown.
@@ -135,7 +142,7 @@ The browser factory cannot import host ESM. Keep these constants synchronized:
 
 | Convention | Host/core | Browser |
 |---|---|---|
-| Route `/api/md-export` | `MD_EXPORT_PATH` in `src/index.js` | `ENDPOINT` in `lib/client.js` |
+| Route `/api/md-export` | `MD_EXPORT_PATH` in `src/index.js` | Document-relative `ENDPOINT` (`api/md-export`) in `lib/client.js` |
 | Fallback `dsh-<short-id>.md`, removing `session-` and keeping eight characters | `fallbackMarkdownFilename()` in `src/render.js` | `fallbackName()` in `lib/client.js` |
 
 ## Where to change things
@@ -145,7 +152,7 @@ The browser factory cannot import host ESM. Keep these constants synchronized:
 | Log discovery or zstd decoding | `src/session.js` | `test/session.test.mjs`, `test/host.test.mjs`, `test/cli.test.mjs` |
 | Event shapes, turns or references | `src/render.js`, `docs/FORMAT.md` | `test/render.test.mjs`, synthetic `test/fixtures.mjs` |
 | Filename or formatting rules | `src/render.js` | `test/format.test.mjs`, `test/host.test.mjs` |
-| HTTP options, headers or trust checks | `src/index.js` | `test/host.test.mjs` |
+| HTTP options and admission | `src/index.js` | `test/host.test.mjs`, `test/host-lifecycle.test.mjs`, `test/compat-runtime.mjs` |
 | Button, locale or save lifecycle | `lib/client.js` | `test/client.test.mjs` |
 | CLI arguments or output paths | `bin/dsh-md-export.mjs` | `test/cli.test.mjs` |
 | Profile installation or bundle registration | `install.sh` | `test/install.test.mjs` |
