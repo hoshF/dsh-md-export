@@ -17,10 +17,10 @@ const { Context } = await load('cordis');
 const Connection = await load('dsh-client-connection');
 const { evaluatePluginCompatibility } = await load('dsh-app-boot');
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-for (const version of ['0.2.0-rc.2', '0.2.1-rc.2']) {
+for (const version of ['0.2.0-rc.2', '0.2.1-rc.2', '0.2.2-rc.1']) {
   assert.equal(evaluatePluginCompatibility(manifest, {}, version), undefined);
 }
-for (const version of ['0.1.7', '0.2.0-rc.1', '0.2.2-alpha.1']) {
+for (const version of ['0.1.7', '0.2.0-rc.1', '0.2.2-rc.2', '0.2.2']) {
   assert.ok(evaluatePluginCompatibility(manifest, {}, version));
 }
 const home = mkdtempSync(path.join(tmpdir(), 'dsh-md-export-compat-'));

@@ -7,6 +7,10 @@ installed 0.2.1-rc.2 desktop App's built modules, not the older local source
 checkout. The [official releases](https://github.com/deepseek-ai/deepseek-harness/releases)
 identify the reviewed release.
 
+## 0.2.2-rc.1 runtime check
+
+On 2026-11-09, the integration check below passed against modules extracted from the installed 0.2.2-rc.1 desktop App. The installed client bundle retains the session header utilities slot and module loader. The desktop save dialog was not exercised. The declared range ends before 0.2.2-rc.2; later versions need review.
+
 ## Interfaces checked
 
 | Interface | Finding and project behavior |
@@ -15,7 +19,7 @@ identify the reviewed release.
 | Request admission | Exact routes precede the `/api` prefix. The plugin calls `connection.requestRejection(request)` before reading request bodies or logs, preserving host 401/403 behavior. |
 | Trust and TLS | Connection owns bind-address trust, port-less trusted authorities, default-port normalization, Origin checks and browser cookies. The plugin no longer duplicates these rules. TLS sockets also supply the default protocol for exported source URLs. |
 | Proxy prefixes | The host RPC client sends document-relative API URLs. The export button now does the same for metadata and Markdown, retaining a prefix such as `/ui/`. The proxy must strip that prefix before forwarding to DSH. |
-| Compatibility metadata | 0.2.1 prioritizes `engines.dsh` and includes prereleases. The package declares `>=0.2.0-rc.2 <0.2.2-0`; later release lines require another review. |
+| Compatibility metadata | 0.2.1 prioritizes `engines.dsh` and includes prereleases. The package now declares `>=0.2.0-rc.2 <0.2.2-rc.2`; later versions require another review. |
 | Client loading and UI | The closure-factory loader, `slots`/`locale`, session header utilities slot with `sessionId`, injected `t`, and the optional Toast properties used here remain available. |
 | Stored sessions | Current format remains v4. Generation basenames, JSONL session header, finalized user/assistant messages and tool results used by this renderer remain compatible. Existing v0/v3 support is retained. |
 
@@ -51,7 +55,7 @@ metadata, dependency withdrawal/remounting, route disposal and the declared
 version range. It opens no network port and reads no personal session or credential.
 
 0.2.0-rc.2 was verified before this review; its retained service methods were
-checked in source. This review's real-runtime integration target is 0.2.1-rc.2.
+checked in source. Real-runtime integration has also been run against 0.2.2-rc.1.
 The test does not automate the desktop save dialog or a deployed reverse proxy;
 client save behavior and URL prefix resolution are covered by browser mocks.
 

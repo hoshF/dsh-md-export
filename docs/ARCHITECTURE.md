@@ -81,7 +81,7 @@ explicit, and this project picked the side that has to own the format.
   follow storage changes itself. It still relies on host services for loading,
   routes and authentication.
 
-The package declares `engines.dsh` as `>=0.2.0-rc.2 <0.2.2-0`. In DSH 0.2.1,
+The package declares `engines.dsh` as `>=0.2.0-rc.2 <0.2.2-rc.2`. In DSH 0.2.1,
 this field takes precedence over DSH peer ranges and includes prereleases. The
 absence of official peer dependencies does not bypass this declared gate. See
 [the compatibility review](COMPATIBILITY.md) for the checked interfaces.
