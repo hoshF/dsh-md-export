@@ -9,7 +9,28 @@ identify the reviewed release.
 
 ## 0.2.2-rc.1 runtime check
 
-On 2026-11-09, the integration check below passed against modules extracted from the installed 0.2.2-rc.1 desktop App. The installed client bundle retains the session header utilities slot and module loader. The desktop save dialog was not exercised. The declared range ends before 0.2.2-rc.2; later versions need review.
+On 2026-11-09, the integration check below passed against modules extracted from the installed 0.2.2-rc.1 desktop App. The installed client bundle retains the session header utilities slot and module loader. The desktop save dialog was not exercised. The range at that review ended before 0.2.2-rc.2; see the subsequent review below.
+
+## 0.2.2-rc.3 runtime check
+
+On 2026-11-17, the integration check passed against modules extracted from the
+installed 0.2.2-rc.3 desktop App (build commit
+`6b729fedde0c8fd03af7afdf5a711aa64fe87c3b`). The real compatibility gate accepts
+0.2.2-rc.2 and 0.2.2-rc.3, and rejects 0.2.2-rc.4 and stable 0.2.2 with the updated
+range. Host activation, authentication, trust checks, exports and route lifecycle
+all passed. The installed client retains the session header utilities slot and
+closure-factory loader, and the current stored session format is still v4.
+The desktop save dialog was not exercised. The range at that review ended before
+0.2.2-rc.4; see the subsequent review below.
+
+## 0.2.2-rc.5 runtime check
+
+On 2026-11-29, the integration check passed against modules extracted from the
+installed 0.2.2-rc.5 desktop App. It exercised host activation, authentication,
+trust checks, exports, route lifecycle and the updated compatibility boundary.
+The installed client retains the header utilities slot and module loader, and
+the stored session format version remains v4. The desktop save dialog was not
+exercised. The range ends before 0.2.2-rc.6; later versions need review.
 
 ## Interfaces checked
 
@@ -19,7 +40,7 @@ On 2026-11-09, the integration check below passed against modules extracted from
 | Request admission | Exact routes precede the `/api` prefix. The plugin calls `connection.requestRejection(request)` before reading request bodies or logs, preserving host 401/403 behavior. |
 | Trust and TLS | Connection owns bind-address trust, port-less trusted authorities, default-port normalization, Origin checks and browser cookies. The plugin no longer duplicates these rules. TLS sockets also supply the default protocol for exported source URLs. |
 | Proxy prefixes | The host RPC client sends document-relative API URLs. The export button now does the same for metadata and Markdown, retaining a prefix such as `/ui/`. The proxy must strip that prefix before forwarding to DSH. |
-| Compatibility metadata | 0.2.1 prioritizes `engines.dsh` and includes prereleases. The package now declares `>=0.2.0-rc.2 <0.2.2-rc.2`; later versions require another review. |
+| Compatibility metadata | 0.2.1 prioritizes `engines.dsh` and includes prereleases. The package now declares `>=0.2.0-rc.2 <0.2.2-rc.6`; later versions require another review. |
 | Client loading and UI | The closure-factory loader, `slots`/`locale`, session header utilities slot with `sessionId`, injected `t`, and the optional Toast properties used here remain available. |
 | Stored sessions | Current format remains v4. Generation basenames, JSONL session header, finalized user/assistant messages and tool results used by this renderer remain compatible. Existing v0/v3 support is retained. |
 
@@ -55,7 +76,7 @@ metadata, dependency withdrawal/remounting, route disposal and the declared
 version range. It opens no network port and reads no personal session or credential.
 
 0.2.0-rc.2 was verified before this review; its retained service methods were
-checked in source. Real-runtime integration has also been run against 0.2.2-rc.1.
+checked in source. Real-runtime integration has also been run against 0.2.2-rc.1, 0.2.2-rc.3 and 0.2.2-rc.5.
 The test does not automate the desktop save dialog or a deployed reverse proxy;
 client save behavior and URL prefix resolution are covered by browser mocks.
 

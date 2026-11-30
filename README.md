@@ -306,7 +306,7 @@ retain their punctuation. Mixed bare and Markdown links share the same appearanc
 
 | | Compatibility |
 |---|---|
-| DSH | **0.2.0-rc.2 through 0.2.2-rc.1** (`engines.dsh`). Real runtime integration verified on **0.2.2-rc.1** and **0.2.1-rc.2**; 0.2.0-rc.2 was previously verified. |
+| DSH | **0.2.0-rc.2 through 0.2.2-rc.5** (`engines.dsh`). Real runtime integration verified on **0.2.2-rc.5**, **0.2.2-rc.3**, **0.2.2-rc.1** and **0.2.1-rc.2**; 0.2.0-rc.2 was previously verified. |
 | Session format | **v0, v3 and v4** — verified against real logs of each. Parsed by event shape. |
 | Node runtime | **22.15+**. The `node:zlib` zstd API the log format needs does not exist in 20 or 21. Verified on 22.15, 24 and 26. |
 | Host | Desktop app and `web` profile. The route is a normal `ctx.webServer` registration. |

@@ -16,6 +16,9 @@ Changes to the rendered Markdown structure require at least a minor bump.
 
 ### Fixed
 
+- Allow DSH 0.2.2-rc.5 after real-runtime compatibility verification; extend
+  `engines.dsh` through rc.5 and check the rc.6 exclusion boundary.
+
 - Load on DSH 0.2.1 without the removed `webRuntime` service by injecting
   `webServer` and `connection`; use the host admission check before reading
   export requests, including authentication, trusted hosts and HTTPS.
