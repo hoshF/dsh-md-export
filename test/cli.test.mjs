@@ -113,3 +113,22 @@ test('CLI exports a complete v0 log without an incomplete-format warning', (t) =
   assert.equal(result.stderr, '', 'a supported version alone must not imply an incomplete export');
   assert.deepEqual(readdirSync(cwd), []);
 });
+
+test('CLI rejects extra positional arguments before exporting', (t) => {
+  const { cwd, run } = setup(t);
+  const result = run(SESSION_ID, 'extra-session', '--stdout');
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /at most one/i);
+  assert.deepEqual(readdirSync(cwd), []);
+});
+
+test('CLI creates parent directories for nested -o output paths', (t) => {
+  const { cwd, run } = setup(t);
+  const nested = path.join('nested', 'dir', 'export.md');
+  const result = run(SESSION_ID, '-o', nested);
+  assert.equal(result.status, 0, result.stderr);
+  const markdown = readFileSync(path.resolve(cwd, nested), 'utf8');
+  assert.match(markdown, /^## Metadata\n/);
+  assert.match(markdown, /LAST-FRAME-MARKER/);
+});

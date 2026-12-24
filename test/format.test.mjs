@@ -19,6 +19,7 @@ test('stripHashes demotes headings to bold', () => {
 test('stripHashes absorbs existing emphasis into one bold span', () => {
   assert.equal(stripHashes('## **Already bold**'), '**Already bold**');
   assert.equal(stripHashes('## a **b** c'), '**a b c**');
+  assert.equal(stripHashes('## `**keep**` and ``**keep ` too**`` **strip**'), '**`**keep**` and ``**keep ` too**`` strip**');
 });
 
 test('stripHashes leaves non-headings alone', () => {
@@ -41,9 +42,9 @@ test('stripHashes preserves fenced code byte for byte', () => {
   const tilde = ['~~~python', '# comment', '~~~'].join('\n');
   assert.equal(stripHashes(tilde), tilde);
 
-  // a fence only closes on the same character
-  const mixed = ['```', '~~~', '# still inside', '```', '# outside'].join('\n');
-  assert.equal(stripHashes(mixed), ['```', '~~~', '# still inside', '```', '**outside**'].join('\n'));
+  // a fence only closes on the same character with no info string
+  const mixed = ['```', '~~~', '```js', '# still inside', '```', '# outside'].join('\n');
+  assert.equal(stripHashes(mixed), ['```', '~~~', '```js', '# still inside', '```', '**outside**'].join('\n'));
 });
 
 test('normalizeRefUrl strips fragments, attribution parameters and trailing slashes', () => {

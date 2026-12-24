@@ -7,7 +7,7 @@
 const ROLE_USER = '### 🧑‍💻 User';
 const ROLE_ASSISTANT = '### 🤖 Assistant';
 
-// ------------------------------------------------------------------ 文本工具
+// ------------------------------------------------------------------ text helpers
 
 const textOf = (blocks) =>
   (blocks ?? [])
@@ -18,7 +18,7 @@ const textOf = (blocks) =>
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
-/** 本地时间 + 时区偏移，如 2026-10-02 13:29:56 -07:00。 */
+/** Local timestamp with timezone offset, e.g. `2026-10-02 13:29:56 -07:00`. */
 export function formatLocalTime(ms) {
   if (!ms) return 'unknown';
   const date = new Date(ms);
@@ -34,25 +34,44 @@ export function formatLocalTime(ms) {
   return `${day} ${clock} ${offset}`;
 }
 
-/** 去掉 `**` 强调，使降级后的标题落在同一层加粗里。行内代码段原样保留。 */
+/** Strip `**` emphasis outside inline code spans so demoted headings form one bold span. */
 function withoutEmphasis(content) {
   const strip = (chunk) => chunk.split('**').join('');
   let result = '';
   let cursor = 0;
-  for (;;) {
+  while (cursor < content.length) {
     const open = content.indexOf('`', cursor);
     if (open === -1) return result + strip(content.slice(cursor));
-    const close = content.indexOf('`', open + 1);
-    if (close === -1) return result + strip(content.slice(cursor));
-    result += strip(content.slice(cursor, open)) + content.slice(open, close + 1);
-    cursor = close + 1;
+    let ticks = 1;
+    while (content[open + ticks] === '`') ticks++;
+
+    // Per CommonMark, a code span closes on the next run of the exact same length.
+    let search = open + ticks;
+    let close = -1;
+    while (search < content.length) {
+      const hit = content.indexOf('`', search);
+      if (hit === -1) break;
+      let run = 1;
+      while (content[hit + run] === '`') run++;
+      if (run === ticks) {
+        close = hit;
+        break;
+      }
+      search = hit + run;
+    }
+
+    if (close === -1) {
+      result += strip(content.slice(cursor, open)) + content.slice(open, open + ticks);
+      cursor = open + ticks;
+    } else {
+      result += strip(content.slice(cursor, open)) + content.slice(open, close + ticks);
+      cursor = close + ticks;
+    }
   }
+  return result;
 }
 
-/**
- * `# 标题` 行 → `**标题**` 行；其余行原样返回。
- * 缩进、制表符与围栏外的普通文本都不受影响。
- */
+/** Demote `# Heading` to `**Heading**`; leave all other lines unchanged. */
 function demoteHeadingLine(line) {
   const match = /^#{1,6}[ \t]+(.*)$/.exec(line);
   if (match === null) return line;
@@ -61,10 +80,10 @@ function demoteHeadingLine(line) {
 }
 
 /**
- * 把正文里的标题标记降级为加粗，使其无法与本文件生成的 `##` / `###` 大纲竞争。
- *
- * 围栏（``` 与 ~~~）内部逐字节保留——Shell 与 Python 的 `# 注释` 不是标题。
- * 按 CommonMark 的规则，闭合围栏必须使用同一字符且长度不短于开启围栏。
+ * Demote Markdown headings to bold so message bodies do not compete with the
+ * generated `##` / `###` outline. Fenced code blocks (` ``` ` and `~~~`) are
+ * preserved byte for byte; per CommonMark, a closing fence uses the same
+ * character, at least the opening length, and no trailing info string.
  */
 export function stripHashes(text) {
   if (text === null || text === undefined) return '';
@@ -73,8 +92,8 @@ export function stripHashes(text) {
   let openFence = null;
 
   for (const line of lines) {
-    const fence = /^[ \t]*(`{3,}|~{3,})/.exec(line);
     if (openFence === null) {
+      const fence = /^[ \t]*(`{3,}|~{3,})/.exec(line);
       if (fence !== null) {
         openFence = { char: fence[1][0], length: fence[1].length };
         output.push(line);
@@ -84,7 +103,8 @@ export function stripHashes(text) {
       continue;
     }
     output.push(line);
-    if (fence !== null && fence[1][0] === openFence.char && fence[1].length >= openFence.length) {
+    const close = /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(line);
+    if (close !== null && close[1][0] === openFence.char && close[1].length >= openFence.length) {
       openFence = null;
     }
   }
@@ -96,17 +116,17 @@ export function stripHashes(text) {
  * Only include attribution parameters whose removal preserves the resource identity.
  */
 const ATTRIBUTION_PARAMS = [
-  // 通用营销归因（Urchin Tracking Module 家族及其常见扩展）
+  // Marketing attribution (UTM family and common extensions)
   'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id', 'utm_name',
-  // 各广告平台的点击标识
+  // Ad platform click identifiers
   'fbclid', 'gclid', 'gclsrc', 'dclid', 'msclkid', 'twclid', 'igshid', 'yclid', 'ttclid', 'li_fat_id',
-  // 邮件与联盟营销
+  // Email and affiliate tracking
   'mc_cid', 'mc_eid', 'mkt_tok', '_openstat', 'wickedid',
-  // 站内来源标记
+  // On-site referral markers
   'spm', 'scm', 'ref', 'ref_src', 'referrer', 'source', 'from', 'feature',
 ];
 
-/** URL 归一化：去 hash、去归因参数、去多余的尾斜杠。无法解析时退化为文本清洗。 */
+/** Strip fragments, attribution parameters and trailing slashes; degrade cleanly on invalid URLs. */
 export function normalizeRefUrl(rawUrl) {
   if (!rawUrl) return '';
   const text = String(rawUrl).trim();
@@ -122,7 +142,7 @@ export function normalizeRefUrl(rawUrl) {
   }
 }
 
-/** 一行引用：`- [n] [标题](url)`；标题缺失或与 URL 相同时退化为自链接。 */
+/** Format one reference entry: `- [n] [title](url)`, falling back to a self-link. */
 export function formatRefLine(num, title, url) {
   const link = normalizeRefUrl(url);
   const label = String(title ?? '').trim();
@@ -133,7 +153,7 @@ export function formatRefLine(num, title, url) {
   return `- [${num}] ${labelled ? label : 'unknown'}`;
 }
 
-/** 本机地址不是「信源」：正文里调试用的 127.0.0.1 / localhost 链接不进 References。 */
+/** Exclude loopback addresses from References. */
 function isInternalUrl(url) {
   try {
     const host = new URL(url).hostname.toLowerCase();
@@ -144,10 +164,7 @@ function isInternalUrl(url) {
   }
 }
 
-/**
- * 按归一化 URL 去重的引用集合。
- * 编号不预先存储，而是在渲染时按 Map 的插入顺序推导——插入顺序即首次出现顺序。
- */
+/** Deduplicated reference set numbered by Map insertion (first-appearance) order. */
 class ReferenceCollector {
   constructor() {
     this.entries = new Map();
@@ -164,7 +181,7 @@ class ReferenceCollector {
     const label = String(title ?? '').trim();
     const existing = this.entries.get(key);
     if (existing !== undefined) {
-      // 先出现的可能没有标题，后来的可以补上
+      // Backfill a label if the first occurrence was unlabelled.
       if (existing === '' && label !== '') this.entries.set(key, label);
       return;
     }
@@ -181,9 +198,9 @@ class ReferenceCollector {
   }
 }
 
-/** 引号内联链接：[标签](url)。标签长度设上限，避免把整段文本当标签回溯。 */
+/** Inline Markdown link with bounded label length to avoid catastrophic backtracking. */
 const MARKDOWN_LINK = /\[([^\]]{0,300})\]\((https?:\/\/[^)\s]+)\)/g;
-/** 裸 URL，前面不能紧跟 ( < 或词字符（否则它多半是某个标记的一部分）。 */
+/** Bare URL not preceded by `(`, `<`, or a word character. */
 const BARE_URL = /(?<![(<\w])(https?:\/\/[^\s<>()"'，。；：！？、…“”‘’《》【】]+)/g;
 
 /**
@@ -202,14 +219,14 @@ function collectLinks(text, refs) {
   }
 
   for (const match of masked.matchAll(BARE_URL)) {
-    // 裸链接末尾的句子标点不属于目标地址；显式 Markdown 目标不做这个猜测。
+    // Strip trailing sentence punctuation from bare URLs; keep explicit Markdown targets intact.
     links.push({ index: match.index, title: '', url: match[1].replace(/[.,;:!?]+$/, '') });
   }
   links.sort((a, b) => a.index - b.index);
   for (const link of links) refs.add(link.title, link.url);
 }
 
-// ------------------------------------------------------------------ 事件 → 轮次
+// ------------------------------------------------------------------ events -> turns
 
 /**
  * @param {object[]} events
@@ -219,8 +236,8 @@ export function buildTurns(events, opts = {}) {
   const turns = [];
   const refs = new ReferenceCollector();
   let current = null;
-  const toolIndex = new Map();   // callId → 工具记录（仅 tools 开启时填充）
-  const toolNames = new Map();   // callId → 调用名（始终填充，References 依赖它）
+  const toolIndex = new Map();   // callId -> tool record (populated when tools=true)
+  const toolNames = new Map();   // callId -> tool name (always populated for References)
 
   const ensure = () => {
     if (current === null) {
@@ -261,8 +278,7 @@ export function buildTurns(events, opts = {}) {
           } else if (block?.type === 'reasoning' && opts.reasoning && block.text?.trim()) {
             turn.reasoning.push(block.text.trim());
           } else if (block?.type === 'tool-call') {
-            // 调用名始终登记（References 要靠它识别 web 检索结果），
-            // 但只有开启 tools 时才把调用本身写进文档。
+            // Always record call names so References can recognize web search/fetch results.
             if (block.id) toolNames.set(block.id, block.name ?? 'tool');
             if (opts.tools) {
               const record = { name: block.name ?? 'tool', arguments: block.arguments ?? '', result: null, isError: false };
@@ -271,7 +287,7 @@ export function buildTurns(events, opts = {}) {
             }
           }
         }
-        // 引用收集只看助手正文，且不受 --tools/--reasoning 开关影响
+        // Collect links from assistant prose regardless of --tools/--reasoning flags.
         collectLinks(textParts.join('\n\n'), refs);
         break;
       }
@@ -315,7 +331,7 @@ export function buildTurns(events, opts = {}) {
   return { turns, refs };
 }
 
-// ------------------------------------------------------------------ 元信息
+// ------------------------------------------------------------------ metadata
 
 /** Latest non-empty title; a session may acquire or change its title after creation. */
 export function extractTitle(events) {
@@ -326,7 +342,7 @@ export function extractTitle(events) {
   return title;
 }
 
-/** 从 request/header 事件里取运行用的模型。 */
+/** First configured model from `request/header` events. */
 export function extractModel(events) {
   for (const event of events) {
     if (event?.type !== 'request/header') continue;
@@ -336,7 +352,7 @@ export function extractModel(events) {
   return { model: null, provider: null };
 }
 
-// ------------------------------------------------------------------ 渲染
+// ------------------------------------------------------------------ rendering
 
 /**
  * @param {{header: object|null, events: object[]}} log
@@ -416,7 +432,7 @@ export function renderMarkdown({ header, events }, opts = {}, meta = {}) {
   out.push(...refs.render());
 
   return {
-    // 结构间距由上面的空行负责；全局压缩会改写正文及工具围栏里的内容。
+    // Structural spacing is controlled above; global blank-line collapsing would alter code/tool blocks.
     markdown: `${out.join('\n').trimEnd()}\n`,
     turnCount: real.length,
     referenceCount: refs.size,
@@ -424,31 +440,31 @@ export function renderMarkdown({ header, events }, opts = {}, meta = {}) {
   };
 }
 
-/** 内容里可能出现 ``` ，围栏要足够长才不会被内容截断。 */
+/** Pick a backtick fence longer than any run contained in `text`. */
 function fence(text, lang = '') {
   let f = '```';
   while (text.includes(f)) f += '`';
   return `${f}${lang}\n${text}\n${f}`;
 }
 
-/** 文件名主体长度上限：标题可能很长，但文件名不该长到难以阅读。 */
+/** Maximum stem length for title-based filenames. */
 const MAX_FILENAME_STEM = 80;
-/** 退回命名里保留的会话 id 字符数（去掉 `session-` 前缀之后）。 */
+/** Short-id length used in untitled fallback filenames (after stripping `session-`). */
 const SHORT_ID_LENGTH = 8;
 
-/** 从会话 id 造一个稳定的短标识，用于无标题时的退回命名。 */
+/** Derive a stable short identifier from a session id. */
 export function shortSessionId(sessionId) {
   return String(sessionId ?? 'session').replace(/^session-/, '').slice(0, SHORT_ID_LENGTH);
 }
 
-/** 无标题时的退回文件名，形如 `dsh-1a2b3c4d.md`。 */
+/** Untitled fallback filename, e.g. `dsh-1a2b3c4d.md`. */
 export function fallbackMarkdownFilename(sessionId) {
   return `dsh-${shortSessionId(sessionId)}.md`;
 }
 
 /**
- * 文件名 = 会话标题：只保留标题本身，不带短 id、不带时间戳。
- * 标题缺失或清洗后为空时退回 `fallbackMarkdownFilename()`。
+ * Sanitize a conversation title into `<title>.md`, falling back to
+ * `fallbackMarkdownFilename()` when the title is empty after cleaning.
  */
 export function markdownFilename(header, title) {
   const cleaned = (title ?? '')

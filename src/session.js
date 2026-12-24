@@ -8,10 +8,11 @@ import path from 'node:path';
 import os from 'node:os';
 import * as zlib from 'node:zlib';
 
-const DSH_HOME = process.env.DSH_HOME ?? path.join(os.homedir(), '.dsh');
-const SESSIONS_ROOT = path.join(DSH_HOME, 'sessions');
+function sessionsRoot() {
+  return path.join(process.env.DSH_HOME ?? path.join(os.homedir(), '.dsh'), 'sessions');
+}
 
-/** `node:zlib` 是否提供 zstd。 */
+/** Whether `node:zlib` provides Zstandard decompression. */
 export function hasZstdSupport() {
   return typeof zlib.zstdDecompressSync === 'function';
 }
@@ -23,7 +24,7 @@ function zstdUnavailable() {
   );
 }
 
-/** 一个会话目录里可能并存多代文件（session.jsonl / session.v3 / session.v4），取最高代。 */
+/** Parse generation number from `session[.vN].jsonl[.zstd]`; -1 if unrelated. */
 function generationOf(filename) {
   const m = /^session(?:\.v(\d+))?\.jsonl(\.zstd)?$/.exec(filename);
   if (!m) return -1;
@@ -31,19 +32,20 @@ function generationOf(filename) {
 }
 
 /**
- * 枚举所有会话；同一会话目录若有多代文件，只取最高代。
- * @returns {{id: string, file: string, gen: number, mtime: number, project: string}[]} 按修改时间倒序
+ * List all sessions, keeping the highest generation per session directory.
+ * @returns {{id: string, file: string, gen: number, mtime: number, project: string}[]} newest first
  */
 export function listSessions() {
   const found = [];
+  const root = sessionsRoot();
   let projects;
   try {
-    projects = fs.readdirSync(SESSIONS_ROOT);
+    projects = fs.readdirSync(root);
   } catch {
     return found;
   }
   for (const project of projects) {
-    const projectDir = path.join(SESSIONS_ROOT, project);
+    const projectDir = path.join(root, project);
     let dirs;
     try {
       dirs = fs.readdirSync(projectDir);
@@ -80,7 +82,7 @@ export function listSessions() {
 }
 
 /**
- * 按会话 id 找到当前代的日志文件。
+ * Locate the current-generation log file for a session id.
  * @param {string} sessionId
  * @returns {string|null}
  */
@@ -101,21 +103,21 @@ function zstdFrameEnd(buffer, start) {
   const take = (bytes) => {
     const position = cursor;
     cursor += bytes;
-    if (cursor > buffer.length) throw new Error('zstd 帧不完整');
+    if (cursor > buffer.length) throw new Error('incomplete zstd frame');
     return position;
   };
 
   const magic = buffer.readUInt32LE(take(4));
-  // 标准里的 skippable 帧只携带元信息；仍须验证声明的负载已经写完。
+  // Skippable frames carry metadata; still verify the declared payload is complete.
   if (magic >= 0x184d2a50 && magic <= 0x184d2a5f) {
     const bytes = buffer.readUInt32LE(take(4));
     take(bytes);
     return cursor;
   }
-  if (magic !== 0xfd2fb528) throw new Error('zstd 帧 magic 无效');
+  if (magic !== 0xfd2fb528) throw new Error('invalid zstd frame magic');
 
   const descriptor = buffer[take(1)];
-  if (descriptor & 0x08) throw new Error('zstd 帧头使用了保留位');
+  if (descriptor & 0x08) throw new Error('zstd frame header uses reserved bit');
   const singleSegment = Boolean(descriptor & 0x20);
   const contentSizeBytes = [singleSegment ? 1 : 0, 2, 4, 8][descriptor >>> 6];
   const dictionaryBytes = [0, 1, 2, 4][descriptor & 3];
@@ -124,8 +126,8 @@ function zstdFrameEnd(buffer, start) {
   for (;;) {
     const header = buffer.readUIntLE(take(3), 3);
     const type = (header >>> 1) & 3;
-    if (type === 3) throw new Error('zstd 数据块使用了保留类型');
-    // RLE 的负载始终只有一个字节；其余类型的大小表示实际负载字节数。
+    if (type === 3) throw new Error('zstd block uses reserved type');
+    // RLE blocks carry a single payload byte; raw and compressed blocks carry their declared size.
     take(type === 1 ? 1 : header >>> 3);
     if (header & 1) break;
   }
@@ -134,12 +136,12 @@ function zstdFrameEnd(buffer, start) {
 }
 
 /**
- * 解压一串拼接的 zstd 帧。
+ * Decompress concatenated Zstandard frames.
  * @param {Buffer} buf
  * @returns {Buffer}
  */
 export function decompressZstdAll(buf) {
-  // 先判运行时支持，避免把缺少 zstd API 误报成日志损坏。
+  // Check runtime support first so missing zstd is not misreported as log corruption.
   if (!hasZstdSupport()) throw zstdUnavailable();
 
   const parts = [];
@@ -149,14 +151,17 @@ export function decompressZstdAll(buf) {
     let end;
     try {
       end = zstdFrameEnd(buf, start);
-      // 每次只交给解压器一个完整帧；subarray 不复制输入。
+      // Pass one complete frame at a time; subarray avoids copying input.
       decoded = zlib.zstdDecompressSync(buf.subarray(start, end), { info: true });
     } catch (error) {
-      throw new Error(`zstd 帧解压失败（字节偏移 ${start}；日志可能损坏或正在写入，请重试）`, { cause: error });
+      throw new Error(
+        `zstd frame decompression failed at byte ${start} (log may be corrupt or mid-write; retry)`,
+        { cause: error },
+      );
     }
     const consumed = decoded.engine.bytesWritten;
     if (consumed !== end - start) {
-      throw new Error(`zstd 解压器未报告有效帧长度（字节偏移 ${start}）`);
+      throw new Error(`zstd decoder consumed ${consumed} of ${end - start} bytes at offset ${start}`);
     }
     parts.push(decoded.buffer);
     start = end;
@@ -165,7 +170,7 @@ export function decompressZstdAll(buf) {
 }
 
 /**
- * 读取一份会话日志。
+ * Read and parse a session log file.
  * @param {string} file
  * @returns {{header: object|null, events: object[], version: number}}
  */

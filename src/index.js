@@ -14,12 +14,12 @@ export const inject = ['webServer', 'connection'];
  * Keep in sync with ENDPOINT in lib/client.js, which cannot import host ESM.
  */
 export const MD_EXPORT_PATH = '/api/md-export';
-/** 请求体上限：这里只接受一个会话 id 和几个布尔开关。 */
+/** Body cap: only a session id and boolean export flags are accepted. */
 const MAX_BODY_BYTES = 4096;
-/** Content-Disposition 的 filename= 只接受 ASCII。 */
+/** Content-Disposition filename= accepts printable ASCII only. */
 const ASCII_ONLY = /^[\x20-\x7e]+$/;
 
-// ------------------------------------------------------------------ 请求边界
+// ------------------------------------------------------------------ request helpers
 
 function headerValue(headers, key) {
   const value = headers?.[key];
@@ -56,18 +56,18 @@ function asciiFallback(filename, sessionId) {
   return fallbackMarkdownFilename(sessionId);
 }
 
-// ------------------------------------------------------------------ 处理器
+// ------------------------------------------------------------------ handler
 
 /**
- * 构造 /api/md-export 的请求处理器。
- * @param {{requestRejection: (request: import('node:http').IncomingMessage) => (401|403|undefined), onError?: (error: unknown) => void}} options
+ * Create the `/api/md-export` HTTP handler.
+ * @param {{requestRejection: (request: import('node:http').IncomingMessage, peer?: unknown) => (401|403|503|undefined), onError?: (error: unknown) => void}} options
  */
 export function createMdExportHandler({ requestRejection, onError = () => {} }) {
-  return async function handle(request, response) {
+  return async function handle(request, response, peer) {
     // Exact webServer routes run before the authenticated /api prefix.
-    const rejection = requestRejection(request);
+    const rejection = requestRejection(request, peer);
     if (rejection !== undefined) {
-      writeText(response, rejection, rejection === 401 ? 'unauthorized' : 'forbidden');
+      writeText(response, rejection, rejection === 401 ? 'unauthorized' : rejection === 503 ? 'service unavailable' : 'forbidden');
       return;
     }
     if (request.method !== 'GET' && request.method !== 'POST') {
@@ -112,7 +112,7 @@ export function createMdExportHandler({ requestRejection, onError = () => {} }) 
         return;
       }
 
-      // 对话导出规范里 Metadata 的 URL 字段：这里就是本次请求自己的来源
+      // Metadata URL reflects the origin of this export request.
       const host = headerValue(request.headers, 'host');
       const forwarded = headerValue(request.headers, 'x-forwarded-proto')
         ?.split(',')[0].trim().toLowerCase();
@@ -158,9 +158,38 @@ export function createMdExportHandler({ requestRejection, onError = () => {} }) 
   };
 }
 
+function connectionRejection(ctx, request, peer) {
+  if (typeof ctx.connection.requestRejection === 'function') {
+    return ctx.connection.requestRejection(request);
+  }
+  if (peer !== undefined) {
+    return peer?.signal?.aborted ? 401 : undefined;
+  }
+  if (typeof ctx.bail === 'function') {
+    const authRequest = {
+      headers: request.headers ?? {},
+      method: request.method,
+      url: new URL(request.url ?? '/', 'http://dsh.invalid'),
+      transport: 'http',
+      socket: request.socket,
+    };
+    const admission = ctx.bail('webserver/authorize', authRequest, 'required');
+    if (admission !== undefined) {
+      if (admission.kind === 'deny') return admission.status;
+      if (admission.peer === undefined) return 503;
+      return admission.peer.signal?.aborted ? 401 : undefined;
+    }
+  }
+  if (typeof ctx.connection.admit === 'function') {
+    const admission = ctx.connection.admit(request);
+    return 'rejection' in admission ? admission.rejection : undefined;
+  }
+  return 503;
+}
+
 /**
- * 注册路由。
- * @param {object} ctx DSH Cordis 上下文。
+ * Register the export route on the DSH Cordis context.
+ * @param {object} ctx
  */
 export function apply(ctx) {
   // Report an unsupported runtime when the plugin loads.
@@ -172,11 +201,11 @@ export function apply(ctx) {
   }
 
   const handler = createMdExportHandler({
-    requestRejection: (request) => ctx.connection.requestRejection(request),
+    requestRejection: (request, peer) => connectionRejection(ctx, request, peer),
     onError: (error) => ctx.logger?.warn?.(error instanceof Error ? error : new Error(String(error))),
   });
   ctx.effect(
-    () => ctx.webServer.register({ kind: 'exact', path: MD_EXPORT_PATH, handler }),
+    () => ctx.webServer.register({ kind: 'exact', path: MD_EXPORT_PATH, auth: 'required', handler }),
     'md-export: Markdown download route',
   );
 }

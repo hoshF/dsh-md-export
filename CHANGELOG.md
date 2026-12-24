@@ -16,6 +16,12 @@ Changes to the rendered Markdown structure require at least a minor bump.
 
 ### Fixed
 
+- Adapt host request admission for DSH 0.3.0-rc.5 (`webServer` route `auth: 'required'`,
+  `webserver/authorize` bail fallback, and `connection.admit()`) while retaining
+  DSH 0.2.x `connection.requestRejection()`; add `@deepseek-ai/dsh-client-locale` and
+  `@deepseek-ai/dsh-client-ui-slots` client injections and extend `engines.dsh`
+  through `0.3.0-rc.5` (excluding `0.3.0-rc.6`).
+
 - Allow DSH 0.2.2-rc.5 after real-runtime compatibility verification; extend
   `engines.dsh` through rc.5 and check the rc.6 exclusion boundary.
 

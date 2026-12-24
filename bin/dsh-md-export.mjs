@@ -86,6 +86,7 @@ function parseArgs(argv) {
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) { process.stdout.write(`${USAGE}\n`); return 0; }
+  if (opts.inputs.length > 1) throw new Error('expected at most one session or file argument');
 
   if (opts.list) {
     const sessions = listSessions();
@@ -115,11 +116,8 @@ function main() {
 
   if (opts.stdout) { process.stdout.write(markdown); return 0; }
 
-  let outPath = opts.out;
-  if (!outPath) {
-    mkdirSync(DEFAULT_OUT_DIR, { recursive: true });
-    outPath = path.join(DEFAULT_OUT_DIR, markdownFilename(log.header, title));
-  }
+  const outPath = opts.out ?? path.join(DEFAULT_OUT_DIR, markdownFilename(log.header, title));
+  mkdirSync(path.dirname(outPath), { recursive: true });
   writeFileSync(outPath, markdown, 'utf8');
   process.stderr.write(
     `Exported ${turnCount} turn(s), ${referenceCount} reference(s) (${markdown.length} chars) -> ${outPath}\n`);
