@@ -46,8 +46,18 @@ client side, `@deepseek-ai/dsh-client-runtime` was removed in favor of
 `@deepseek-ai/dsh-client-locale` and `@deepseek-ai/dsh-client-ui-slots`; the
 header utilities slot (`conversation.session.header.utilities`), closure-factory
 loader, `Toast`, `IconCheckOutlineRegular`, and JSONL v4 session persistence
-remain compatible. The desktop save dialog was not exercised. The range ends
-before 0.3.0-rc.6; later versions need review.
+remain compatible. The desktop save dialog was not exercised. The range at that
+review ended before 0.3.0-rc.6; see the subsequent review below.
+
+## 0.4.0-rc.2 runtime check
+
+On 2026-12-29, the integration check passed against modules extracted from the
+installed 0.4.0-rc.2 desktop App with no host or client code changes required.
+`webServer` route authorization, `dsh-host-authentication-token`, the
+`conversation.session.header.utilities` slot, `__ModuleLoader__`, `Toast`,
+`IconCheckOutlineRegular`, `data-composer-card`, and JSONL v4 session
+persistence remain compatible. The desktop save dialog was not exercised. The
+range ends before 0.4.0-rc.3; later versions need review.
 
 ## Interfaces checked
 
@@ -57,7 +67,7 @@ before 0.3.0-rc.6; later versions need review.
 | Request admission | Exact routes precede the `/api` prefix. The plugin calls `connection.requestRejection(request)` before reading request bodies or logs, preserving host 401/403 behavior. |
 | Trust and TLS | Connection owns bind-address trust, port-less trusted authorities, default-port normalization, Origin checks and browser cookies. The plugin no longer duplicates these rules. TLS sockets also supply the default protocol for exported source URLs. |
 | Proxy prefixes | The host RPC client sends document-relative API URLs. The export button now does the same for metadata and Markdown, retaining a prefix such as `/ui/`. The proxy must strip that prefix before forwarding to DSH. |
-| Compatibility metadata | 0.2.1+ prioritizes `engines.dsh` and includes prereleases. The package now declares `>=0.2.0-rc.2 <0.3.0-rc.6`; later versions require another review. |
+| Compatibility metadata | 0.2.1+ prioritizes `engines.dsh` and includes prereleases. The package now declares `>=0.2.0-rc.2 <0.4.0-rc.3`; later versions require another review. |
 | Client loading and UI | The closure-factory loader, `slots`/`locale`, session header utilities slot with `sessionId`, injected `t`, and the optional Toast properties used here remain available. |
 | Stored sessions | Current format remains v4. Generation basenames, JSONL session header, finalized user/assistant messages and tool results used by this renderer remain compatible. Existing v0/v3 support is retained. |
 
@@ -93,7 +103,7 @@ metadata, dependency withdrawal/remounting, route disposal and the declared
 version range. It opens no network port and reads no personal session or credential.
 
 0.2.0-rc.2 was verified before this review; its retained service methods were
-checked in source. Real-runtime integration has also been run against 0.2.2-rc.1, 0.2.2-rc.3, 0.2.2-rc.5 and 0.3.0-rc.5.
+checked in source. Real-runtime integration has also been run against 0.2.2-rc.1, 0.2.2-rc.3, 0.2.2-rc.5, 0.3.0-rc.5 and 0.4.0-rc.2.
 The test does not automate the desktop save dialog or a deployed reverse proxy;
 client save behavior and URL prefix resolution are covered by browser mocks.
 

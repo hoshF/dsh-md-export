@@ -21,11 +21,11 @@ const TokenAuth = hasTokenAuth ? await load('dsh-host-authentication-token') : n
 const { evaluatePluginCompatibility } = await load('dsh-app-boot');
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 for (const version of [
-  '0.2.0-rc.2', '0.2.1-rc.2', '0.2.2-rc.1', '0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.5',
+  '0.2.0-rc.2', '0.2.1-rc.2', '0.2.2-rc.1', '0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.5', '0.4.0-rc.2',
 ]) {
   assert.equal(evaluatePluginCompatibility(manifest, {}, version), undefined);
 }
-for (const version of ['0.1.7', '0.2.0-rc.1', '0.3.0-rc.6', '0.3.0']) {
+for (const version of ['0.1.7', '0.2.0-rc.1', '0.4.0-rc.3', '0.4.0']) {
   assert.ok(evaluatePluginCompatibility(manifest, {}, version));
 }
 const home = mkdtempSync(path.join(tmpdir(), 'dsh-md-export-compat-'));
